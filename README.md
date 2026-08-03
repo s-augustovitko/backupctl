@@ -1,7 +1,7 @@
 # backupctl
 
 `backupctl` copies the files listed in `config.yaml` from `$HOME` to a backup
-directory, and back again on a new machine. The old `backup.sh`/`restore.sh`.
+directory, and back again on a new machine.
 
 ## Build and use
 
