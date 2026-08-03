@@ -43,8 +43,7 @@ func CopyFile(src, dst string) error {
 
 	defer func() { _ = in.Close() }()
 
-	// Create dst with src's own mode, not a fixed default.
-	// backupctl's entire purpose is copying user-configured backup paths.
+	// Create dst with src's own mode instead of a fixed default.
 	//
 	//nolint:gosec
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, info.Mode().Perm())
@@ -155,5 +154,8 @@ func ReplaceDir(newPath, targetPath string) error {
 		return fmt.Errorf("moving new content into place: %w", err)
 	}
 
-	return os.RemoveAll(staging)
+	// The swap already succeeded; a leftover staging dir is cosmetic, not a failure.
+	_ = os.RemoveAll(staging)
+
+	return nil
 }

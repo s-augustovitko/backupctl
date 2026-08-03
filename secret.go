@@ -19,6 +19,15 @@ const (
 // PassphraseFunc supplies a passphrase for encrypting or decrypting a type:secret item's contents.
 type PassphraseFunc func() (string, error)
 
+// resolveSecretPassphrase asks passphrase for a passphrase, but only if cfg has a secret to encrypt or decrypt.
+func resolveSecretPassphrase(cfg Config, passphrase PassphraseFunc) (string, error) {
+	if !cfg.HasEnabledSecret() {
+		return "", nil
+	}
+
+	return passphrase()
+}
+
 // EncryptFile encrypts srcFile with passphrase, writing the result to destFile.
 func EncryptFile(passphrase, srcFile, destFile string) error {
 	recipient, err := age.NewScryptRecipient(passphrase)
@@ -55,13 +64,16 @@ func EncryptFile(passphrase, srcFile, destFile string) error {
 		return err
 	}
 
-	defer func() { _ = w.Close() }()
-
 	if _, err := io.Copy(w, in); err != nil {
 		return err
 	}
 
-	return nil
+	// w must flush its final block into out before out itself is closed.
+	if err := w.Close(); err != nil {
+		return err
+	}
+
+	return out.Close()
 }
 
 // DecryptFile decrypts srcFile with passphrase, writing the result to destFile.
@@ -104,7 +116,7 @@ func DecryptFile(passphrase, srcFile, destFile string) error {
 		return err
 	}
 
-	return nil
+	return out.Close()
 }
 
 // LockDownPermissions sets 0700 on every directory and 0600 on every file under root, recursively.

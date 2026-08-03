@@ -188,7 +188,7 @@ func extractRegularFile(tr *tar.Reader, hdr *tar.Header, target string) error {
 	// backupctl's entire purpose is operating on user-configured backup paths.
 	//
 	//nolint:gosec
-	out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(hdr.Mode))
+	out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(hdr.Mode).Perm())
 	if err != nil {
 		return err
 	}

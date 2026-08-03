@@ -98,7 +98,10 @@ func newRestoreCmd(homeDir string) *cobra.Command {
 				backupDir = backupDirOverride
 			}
 
-			result, err := RunRestore(cfg, homeDir, backupDir, promptPassphrase, confirmTyped, os.Stdout)
+			dirs := RestoreDirs{HomeDir: homeDir, BackupDir: backupDir}
+			deps := RestoreIO{Passphrase: promptPassphrase, Confirm: confirmTyped, Out: os.Stdout}
+
+			result, err := RunRestore(cfg, dirs, deps)
 			if err != nil {
 				return err
 			}
@@ -180,11 +183,7 @@ func confirmTyped(prompt string) bool {
 }
 
 // printBackupSummary prints counts and per-item detail for a backup run.
-func printBackupSummary(res *Result) {
-	if res == nil {
-		return
-	}
-
+func printBackupSummary(res Result) {
 	fmt.Printf(
 		"Backup summary: %d succeeded, %d skipped, %d failed\n",
 		len(res.Succeeded),
@@ -202,11 +201,7 @@ func printBackupSummary(res *Result) {
 }
 
 // printRestoreSummary prints counts and per-item detail for a restore run.
-func printRestoreSummary(res *Result) {
-	if res == nil {
-		return
-	}
-
+func printRestoreSummary(res Result) {
 	fmt.Printf(
 		"Restore summary: %d restored, %d skipped, %d failed\n",
 		len(res.Succeeded),

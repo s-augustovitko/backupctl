@@ -38,9 +38,10 @@ Each item has a `name`, a `type`, and a `path` relative to `$HOME`:
   glob patterns matched against the basename at any depth (`node_modules`,
   `.venv`, ...).
 * **`archive`** — tars and gzips a directory into `<name>.tar.gz`.
-* **`secret`** — tars a directory, encrypts it with `age` into
-  `<name>.tar.age`, and stores only the encrypted blob. Restoring forces
-  `0600` on files and `0700` on directories.
+* **`secret`** — encrypts a file or directory with `age` and stores only the
+  encrypted blob: a directory is tarred first, into `<name>.tar.age`; a
+  file is encrypted directly, into `<name>.age`. Restoring forces `0600` on
+  files and `0700` on directories.
 
 `disabled: true` keeps an item defined without running it.
 
@@ -56,6 +57,4 @@ try to restore on the new machine. Put it in a password manager.
 is typically vfat/exFAT, which cannot store the permission bits and reports
 every file as `0644`; `backupctl` copies that mode through on restore, so a
 `0600` file comes back world-readable. Only `type: secret` restores correct
-permissions, because it forces them explicitly. **`type: secret` requires a
-directory** (it tars its contents before encrypting, and rejects a single
-file outright).
+permissions, because it forces them explicitly.

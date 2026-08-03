@@ -18,7 +18,7 @@ const (
 	TypeFile ItemType = "file"
 	// TypeDir recursively copies a directory, honoring Exclude.
 	TypeDir ItemType = "dir"
-	// TypeSecret tars and age-encrypts a directory.
+	// TypeSecret age-encrypts a file directly, or tars a directory first and encrypts that.
 	TypeSecret ItemType = "secret"
 	// TypeArchive tars and gzips a directory into a single file.
 	TypeArchive ItemType = "archive"
@@ -40,29 +40,40 @@ type Config struct {
 }
 
 // LoadConfig reads and validates the YAML file at path.
-func LoadConfig(path string) (*Config, error) {
+func LoadConfig(path string) (Config, error) {
 	// backupctl's entire purpose is loading a user-configured config path.
 	//
 	//nolint:gosec
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("reading config %s: %w", path, err)
+		return Config{}, fmt.Errorf("reading config %s: %w", path, err)
 	}
 
 	var cfg Config
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return nil, fmt.Errorf("parsing config %s: %w", path, err)
+		return Config{}, fmt.Errorf("parsing config %s: %w", path, err)
 	}
 
 	if err := cfg.Validate(); err != nil {
-		return nil, fmt.Errorf("invalid config %s: %w", path, err)
+		return Config{}, fmt.Errorf("invalid config %s: %w", path, err)
 	}
 
-	return &cfg, nil
+	return cfg, nil
+}
+
+// HasEnabledSecret reports whether c has any enabled type=secret item.
+func (c Config) HasEnabledSecret() bool {
+	for _, item := range c.Items {
+		if !item.Disabled && item.Type == TypeSecret {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Validate checks that BackupDir is set and every item is well-formed.
-func (c *Config) Validate() error {
+func (c Config) Validate() error {
 	if c.BackupDir == "" {
 		return errors.New("backup_dir must not be empty")
 	}
@@ -104,6 +115,10 @@ func validateItem(item Item) error {
 	}
 
 	cleaned := filepath.Clean(item.Path)
+	if cleaned == "." {
+		return fmt.Errorf("item %s: path must not be $HOME itself: %q", item.Name, item.Path)
+	}
+
 	if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
 		return fmt.Errorf("item %s: path must not escape $HOME: %q", item.Name, item.Path)
 	}
