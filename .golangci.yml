@@ -1,0 +1,93 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: all
+  disable:
+    - varnamelen
+    - ireturn
+    - wsl
+    - noinlineerr
+    # Docs
+    - godox
+    - goheader
+    # For tests
+    - paralleltest
+    - tparallel
+    - testpackage
+    # Worth using
+    - err113
+    - wrapcheck
+    # Tighter control
+    - gochecknoglobals
+    - gochecknoinits
+
+  settings:
+    depguard:
+      rules:
+        main:
+          list-mode: lax
+          deny:
+            - pkg: "io/ioutil$"
+              desc: deprecated since Go 1.16; use io or os instead
+
+    forbidigo:
+      forbid:
+        - pattern: '^print(ln)?$'
+        - pattern: '^panic$'
+          msg: do not panic in application code; return an error instead
+
+    tagliatelle:
+      case:
+        rules:
+          json: camel
+          yaml: snake
+
+    tagalign:
+      align: false
+      sort: true
+
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: package-comments
+          disabled: true
+
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        linters:
+          - funlen
+          - dupl
+          - gocognit
+          - gocyclo
+          - exhaustive
+
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - gofumpt
+    - goimports
+    - golines
+    - swaggo
+
+  settings:
+    golines:
+      max-len: 120
+
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule
+
+    gofumpt:
+      module-path: backupctl
+
+    goimports:
+      local-prefixes:
+        - backupctl
