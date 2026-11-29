@@ -15,7 +15,11 @@ import (
 func main() {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error: could not determine home directory:", err)
+		fmt.Fprintln(
+			os.Stderr,
+			"error: could not determine home directory:",
+			err,
+		)
 		os.Exit(1)
 	}
 
@@ -26,9 +30,6 @@ func main() {
 
 // newRootCmd builds the backupctl command tree: backup and restore.
 func newRootCmd(homeDir string) *cobra.Command {
-	// only the fields backupctl's CLI uses are set; the rest default to cobra's zero values.
-	//
-	//nolint:exhaustruct
 	root := &cobra.Command{
 		Use:          "backupctl",
 		Short:        "Safe, config-driven backup and restore",
@@ -47,9 +48,6 @@ func newRootCmd(homeDir string) *cobra.Command {
 func newBackupCmd(homeDir string) *cobra.Command {
 	var configPath, backupDirOverride string
 
-	// only the fields backupctl's CLI uses are set; the rest default to cobra's zero values.
-	//
-	//nolint:exhaustruct
 	cmd := &cobra.Command{
 		Use:          "backup",
 		Short:        "Copy $HOME into the backup directory",
@@ -70,8 +68,10 @@ func newBackupCmd(homeDir string) *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&configPath, "config", "config.yaml", "path to config.yaml")
-	cmd.Flags().StringVar(&backupDirOverride, "backup-dir", "", "override backup_dir from config")
+	cmd.Flags().
+		StringVar(&configPath, "config", "config.yaml", "path to config.yaml")
+	cmd.Flags().
+		StringVar(&backupDirOverride, "backup-dir", "", "override backup_dir from config")
 
 	return cmd
 }
@@ -80,9 +80,6 @@ func newBackupCmd(homeDir string) *cobra.Command {
 func newRestoreCmd(homeDir string) *cobra.Command {
 	var configPath, backupDirOverride string
 
-	// only the fields backupctl's CLI uses are set; the rest default to cobra's zero values.
-	//
-	//nolint:exhaustruct
 	cmd := &cobra.Command{
 		Use:          "restore",
 		Short:        "Copy the backup directory into $HOME",
@@ -99,7 +96,11 @@ func newRestoreCmd(homeDir string) *cobra.Command {
 			}
 
 			dirs := RestoreDirs{HomeDir: homeDir, BackupDir: backupDir}
-			deps := RestoreIO{Passphrase: promptPassphrase, Confirm: confirmTyped, Out: os.Stdout}
+			deps := RestoreIO{
+				Passphrase: promptPassphrase,
+				Confirm:    confirmTyped,
+				Out:        os.Stdout,
+			}
 
 			result, err := RunRestore(cfg, dirs, deps)
 			if err != nil {
@@ -109,14 +110,19 @@ func newRestoreCmd(homeDir string) *cobra.Command {
 			printRestoreSummary(result)
 
 			if len(result.Failed) > 0 {
-				return fmt.Errorf("%d item(s) failed to restore", len(result.Failed))
+				return fmt.Errorf(
+					"%d item(s) failed to restore",
+					len(result.Failed),
+				)
 			}
 
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&configPath, "config", "config.yaml", "path to config.yaml")
-	cmd.Flags().StringVar(&backupDirOverride, "backup-dir", "", "override backup_dir from config")
+	cmd.Flags().
+		StringVar(&configPath, "config", "config.yaml", "path to config.yaml")
+	cmd.Flags().
+		StringVar(&backupDirOverride, "backup-dir", "", "override backup_dir from config")
 
 	return cmd
 }
@@ -125,9 +131,6 @@ func newRestoreCmd(homeDir string) *cobra.Command {
 func readPassword(prompt string) (string, error) {
 	fmt.Fprint(os.Stderr, prompt)
 
-	// Stdin's fd is always small and non-negative in practice; this conversion cannot overflow.
-	//
-	//nolint:gosec
 	b, err := term.ReadPassword(int(os.Stdin.Fd()))
 
 	fmt.Fprintln(os.Stderr)
@@ -145,7 +148,9 @@ func promptPassphrase() (string, error) {
 }
 
 // confirmedPassphrase prompts twice.
-func confirmedPassphrase(read func(prompt string) (string, error)) (string, error) {
+func confirmedPassphrase(
+	read func(prompt string) (string, error),
+) (string, error) {
 	first, err := read("Passphrase for encrypted secrets: ")
 	if err != nil {
 		return "", err
@@ -184,7 +189,8 @@ func confirmTyped(prompt string) bool {
 
 // printBackupSummary prints counts and per-item detail for a backup run.
 func printBackupSummary(res Result) {
-	fmt.Printf(
+	_, _ = fmt.Fprintf(
+		os.Stdout,
 		"Backup summary: %d succeeded, %d skipped, %d failed\n",
 		len(res.Succeeded),
 		len(res.Skipped),
@@ -192,17 +198,18 @@ func printBackupSummary(res Result) {
 	)
 
 	for _, n := range res.Skipped {
-		fmt.Printf("  skipped (source not found): %s\n", n)
+		_, _ = fmt.Fprintf(os.Stdout, "  skipped (source not found): %s\n", n)
 	}
 
 	for _, f := range res.Failed {
-		fmt.Printf("  failed: %s: %v\n", f.Name, f.Err)
+		_, _ = fmt.Fprintf(os.Stdout, "  failed: %s: %v\n", f.Name, f.Err)
 	}
 }
 
 // printRestoreSummary prints counts and per-item detail for a restore run.
 func printRestoreSummary(res Result) {
-	fmt.Printf(
+	_, _ = fmt.Fprintf(
+		os.Stdout,
 		"Restore summary: %d restored, %d skipped, %d failed\n",
 		len(res.Succeeded),
 		len(res.Skipped),
@@ -210,10 +217,14 @@ func printRestoreSummary(res Result) {
 	)
 
 	for _, n := range res.Skipped {
-		fmt.Printf("  skipped (not present in backup): %s\n", n)
+		_, _ = fmt.Fprintf(
+			os.Stdout,
+			"  skipped (not present in backup): %s\n",
+			n,
+		)
 	}
 
 	for _, f := range res.Failed {
-		fmt.Printf("  failed: %s: %v\n", f.Name, f.Err)
+		_, _ = fmt.Fprintf(os.Stdout, "  failed: %s: %v\n", f.Name, f.Err)
 	}
 }

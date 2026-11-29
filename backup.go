@@ -17,7 +17,8 @@ func (f FailedItem) String() string {
 	return fmt.Sprintf("%s (%v)", f.Name, f.Err)
 }
 
-// Result tallies what happened to each enabled item in a RunBackup or RunRestore call.
+// Result tallies what happened to each enabled item in a RunBackup or
+// RunRestore call.
 type Result struct {
 	Succeeded []string     // item names copied successfully
 	Skipped   []string     // item names whose source didn't exist
@@ -26,7 +27,11 @@ type Result struct {
 
 // NewResult returns an empty Result ready to accumulate outcomes into.
 func NewResult() Result {
-	return Result{Succeeded: []string{}, Skipped: []string{}, Failed: []FailedItem{}}
+	return Result{
+		Succeeded: []string{},
+		Skipped:   []string{},
+		Failed:    []FailedItem{},
+	}
 }
 
 // withSucceeded returns r with name appended to Succeeded.
@@ -57,8 +62,13 @@ type BackupPaths struct {
 	WorkDir      string // scratch directory for intermediate tar/encrypt files
 }
 
-// RunBackup copies every enabled item in cfg from homeDir into a new backup directory.
-func RunBackup(cfg Config, homeDir string, passphrase PassphraseFunc) (Result, error) {
+// RunBackup copies every enabled item in cfg from homeDir into a new backup
+// directory.
+func RunBackup(
+	cfg Config,
+	homeDir string,
+	passphrase PassphraseFunc,
+) (Result, error) {
 	tmpBackupDir := cfg.BackupDir + ".tmp"
 	if err := os.RemoveAll(tmpBackupDir); err != nil {
 		return Result{}, fmt.Errorf("clearing stale temp backup dir: %w", err)
@@ -80,7 +90,11 @@ func RunBackup(cfg Config, homeDir string, passphrase PassphraseFunc) (Result, e
 		return Result{}, err
 	}
 
-	paths := BackupPaths{HomeDir: homeDir, TmpBackupDir: tmpBackupDir, WorkDir: workDir}
+	paths := BackupPaths{
+		HomeDir:      homeDir,
+		TmpBackupDir: tmpBackupDir,
+		WorkDir:      workDir,
+	}
 	res := NewResult()
 
 	// Process every enabled item; each outcome lands in res.
@@ -90,29 +104,52 @@ func RunBackup(cfg Config, homeDir string, passphrase PassphraseFunc) (Result, e
 		}
 	}
 
+	return publishBackup(res, paths.TmpBackupDir, cfg.BackupDir)
+}
+
+// publishBackup replaces backupDir with tmpBackupDir, unless the run failed
+// or backed up nothing.
+func publishBackup(
+	res Result,
+	tmpBackupDir, backupDir string,
+) (Result, error) {
 	// Any failure aborts the publish below, leaving the old backup intact.
 	if len(res.Failed) > 0 {
-		_ = os.RemoveAll(paths.TmpBackupDir)
+		_ = os.RemoveAll(tmpBackupDir)
 
-		return res, fmt.Errorf("%d item(s) failed, previous backup left untouched: %v", len(res.Failed), res.Failed)
+		return res, fmt.Errorf(
+			"%d item(s) failed, previous backup left untouched: %v",
+			len(res.Failed),
+			res.Failed,
+		)
 	}
 
-	// Publishing an all-skipped run would replace a good backup with an empty one.
+	// Publishing an all-skipped run would replace a good backup with an empty
+	// one.
 	if len(res.Succeeded) == 0 {
-		_ = os.RemoveAll(paths.TmpBackupDir)
+		_ = os.RemoveAll(tmpBackupDir)
 
-		return res, fmt.Errorf("no item succeeded (%d skipped), previous backup left untouched", len(res.Skipped))
+		return res, fmt.Errorf(
+			"no item succeeded (%d skipped), previous backup left untouched",
+			len(res.Skipped),
+		)
 	}
 
-	if err := ReplaceDir(paths.TmpBackupDir, cfg.BackupDir); err != nil {
+	if err := ReplaceDir(tmpBackupDir, backupDir); err != nil {
 		return res, fmt.Errorf("publishing new backup: %w", err)
 	}
 
 	return res, nil
 }
 
-// recordItemOutcome backs up one enabled item and returns res with its outcome appended.
-func recordItemOutcome(res Result, item Item, paths BackupPaths, secretPass string) Result {
+// recordItemOutcome backs up one enabled item and returns res with its outcome
+// appended.
+func recordItemOutcome(
+	res Result,
+	item Item,
+	paths BackupPaths,
+	secretPass string,
+) Result {
 	srcAbs := filepath.Join(paths.HomeDir, item.Path)
 
 	exists, err := PathExists(srcAbs)
@@ -132,14 +169,26 @@ func recordItemOutcome(res Result, item Item, paths BackupPaths, secretPass stri
 }
 
 // backupItem backs up a single enabled, present item into paths.TmpBackupDir.
-func backupItem(item Item, srcAbs string, paths BackupPaths, secretPass string) error {
+func backupItem(
+	item Item,
+	srcAbs string,
+	paths BackupPaths,
+	secretPass string,
+) error {
 	switch item.Type {
 	case TypeFile:
 		return CopyFile(srcAbs, filepath.Join(paths.TmpBackupDir, item.Path))
 	case TypeDir:
-		return CopyDir(srcAbs, filepath.Join(paths.TmpBackupDir, item.Path), item.Exclude)
+		return CopyDir(
+			srcAbs,
+			filepath.Join(paths.TmpBackupDir, item.Path),
+			item.Exclude,
+		)
 	case TypeArchive:
-		return CreateTarGz(srcAbs, filepath.Join(paths.TmpBackupDir, item.Name+".tar.gz"))
+		return CreateTarGz(
+			srcAbs,
+			filepath.Join(paths.TmpBackupDir, item.Name+".tar.gz"),
+		)
 	case TypeSecret:
 		return backupSecretItem(item, srcAbs, paths, secretPass)
 	default:
@@ -147,15 +196,25 @@ func backupItem(item Item, srcAbs string, paths BackupPaths, secretPass string) 
 	}
 }
 
-// backupSecretItem age-encrypts srcAbs directly if it's a file, or tars it first if it's a directory.
-func backupSecretItem(item Item, srcAbs string, paths BackupPaths, secretPass string) error {
+// backupSecretItem age-encrypts srcAbs directly if it's a file, or tars it
+// first if it's a directory.
+func backupSecretItem(
+	item Item,
+	srcAbs string,
+	paths BackupPaths,
+	secretPass string,
+) error {
 	info, err := os.Lstat(srcAbs)
 	if err != nil {
 		return err
 	}
 
 	if !info.IsDir() {
-		return EncryptFile(secretPass, srcAbs, filepath.Join(paths.TmpBackupDir, item.Name+".age"))
+		return EncryptFile(
+			secretPass,
+			srcAbs,
+			filepath.Join(paths.TmpBackupDir, item.Name+".age"),
+		)
 	}
 
 	tmpTar := filepath.Join(paths.WorkDir, item.Name+".tar.gz")
@@ -163,5 +222,9 @@ func backupSecretItem(item Item, srcAbs string, paths BackupPaths, secretPass st
 		return err
 	}
 
-	return EncryptFile(secretPass, tmpTar, filepath.Join(paths.TmpBackupDir, item.Name+".tar.age"))
+	return EncryptFile(
+		secretPass,
+		tmpTar,
+		filepath.Join(paths.TmpBackupDir, item.Name+".tar.age"),
+	)
 }
