@@ -5,7 +5,8 @@ directory, and back again on a new machine.
 
 ## Build and use
 
-Requires Go. From this directory:
+Requires [mise](https://mise.jdx.dev): run `mise install` once to get the pinned Go and
+golangci-lint from `mise.toml`. From this directory:
 
 ```sh
 make build           # builds ../backupctl (the drive root, sibling to this directory)

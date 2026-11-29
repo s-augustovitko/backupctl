@@ -45,13 +45,16 @@ func CreateTarGz(srcDir, destFile string) error {
 	tw := tar.NewWriter(gzw)
 
 	// Add every file and directory under srcDir to the archive.
-	walkErr := filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
+	walkErr := filepath.WalkDir(
+		srcDir,
+		func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
 
-		return addToTar(tw, srcDir, path, d)
-	})
+			return addToTar(tw, srcDir, path, d)
+		},
+	)
 	if walkErr != nil {
 		return walkErr
 	}
@@ -151,9 +154,11 @@ func ExtractTarGz(srcFile, destDir string) error {
 			return err
 		}
 
-		// Zip-slip guard: reject any entry path that would land outside destDir.
+		// Zip-slip guard: reject any entry path that would land outside
+		// destDir.
 		cleanName := filepath.Clean(hdr.Name)
-		if cleanName == ".." || strings.HasPrefix(cleanName, "../") || filepath.IsAbs(cleanName) {
+		if cleanName == ".." || strings.HasPrefix(cleanName, "../") ||
+			filepath.IsAbs(cleanName) {
 			return fmt.Errorf("archive entry escapes destination: %q", hdr.Name)
 		}
 
@@ -188,7 +193,11 @@ func extractRegularFile(tr *tar.Reader, hdr *tar.Header, target string) error {
 	// backupctl's entire purpose is operating on user-configured backup paths.
 	//
 	//nolint:gosec
-	out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(hdr.Mode).Perm())
+	out, err := os.OpenFile(
+		target,
+		os.O_CREATE|os.O_TRUNC|os.O_WRONLY,
+		os.FileMode(hdr.Mode).Perm(),
+	)
 	if err != nil {
 		return err
 	}

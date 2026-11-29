@@ -19,10 +19,12 @@ type PlanEntry struct {
 	Action     string // human-readable description shown to the user
 }
 
-// stagingSuffix marks the temporary directory RunRestore stages an item's new content in.
+// stagingSuffix marks the temporary directory RunRestore stages an item's new
+// content in.
 const stagingSuffix = ".backupctl-new"
 
-// resolveBackupPath locates item's content in backupDir, trying the tar.age path before the plain age path for secrets.
+// resolveBackupPath locates item's content in backupDir, trying the tar.age
+// path before the plain age path for secrets.
 func resolveBackupPath(backupDir string, item Item) (string, bool, error) {
 	var path string
 
@@ -53,7 +55,8 @@ func resolveBackupPath(backupDir string, item Item) (string, bool, error) {
 	return path, exists, err
 }
 
-// BuildRestorePlan computes, for every enabled item in cfg, what restoring it will do.
+// BuildRestorePlan computes, for every enabled item in cfg, what restoring it
+// will do.
 func BuildRestorePlan(cfg Config, backupDir string) ([]PlanEntry, error) {
 	var plan []PlanEntry
 
@@ -72,7 +75,15 @@ func BuildRestorePlan(cfg Config, backupDir string) ([]PlanEntry, error) {
 			action = "SKIP (not present in backup)"
 		}
 
-		plan = append(plan, PlanEntry{Item: item, BackupPath: backupPath, Present: exists, Action: action})
+		plan = append(
+			plan,
+			PlanEntry{
+				Item:       item,
+				BackupPath: backupPath,
+				Present:    exists,
+				Action:     action,
+			},
+		)
 	}
 
 	return plan, nil
@@ -84,7 +95,10 @@ func planAction(item Item) string {
 	case TypeFile:
 		return "replace ~/" + item.Path
 	case TypeDir:
-		return fmt.Sprintf("replace ~/%s (existing contents removed)", item.Path)
+		return fmt.Sprintf(
+			"replace ~/%s (existing contents removed)",
+			item.Path,
+		)
 	case TypeArchive:
 		return fmt.Sprintf("replace ~/%s from archive", item.Path)
 	case TypeSecret:
@@ -109,16 +123,19 @@ type RestoreDirs struct {
 	BackupDir string // where the backed-up content is read from
 }
 
-// RestoreIO bundles how RunRestore asks for a passphrase, asks for confirmation, and prints output.
+// RestoreIO bundles how RunRestore asks for a passphrase, asks for
+// confirmation, and prints output.
 type RestoreIO struct {
 	Passphrase PassphraseFunc // supplies the passphrase for type=secret items
 	Confirm    ConfirmFunc    // asks the user to confirm the restore plan
 	Out        io.Writer      // where the plan and progress are printed
 }
 
-// RunRestore restores every enabled item in cfg present in dirs.BackupDir into dirs.HomeDir.
+// RunRestore restores every enabled item in cfg present in dirs.BackupDir into
+// dirs.HomeDir.
 func RunRestore(cfg Config, dirs RestoreDirs, deps RestoreIO) (Result, error) {
-	// Without this, a missing backup dir makes the run report a successful no-op.
+	// Without this, a missing backup dir makes the run report a successful
+	// no-op.
 	exists, err := PathExists(dirs.BackupDir)
 	if err != nil {
 		return Result{}, err
@@ -132,7 +149,8 @@ func RunRestore(cfg Config, dirs RestoreDirs, deps RestoreIO) (Result, error) {
 		)
 	}
 
-	// Show what will happen and require explicit confirmation before any destructive action.
+	// Show what will happen and require explicit confirmation before any
+	// destructive action.
 	plan, err := BuildRestorePlan(cfg, dirs.BackupDir)
 	if err != nil {
 		return Result{}, err
@@ -168,14 +186,21 @@ func RunRestore(cfg Config, dirs RestoreDirs, deps RestoreIO) (Result, error) {
 	return res, nil
 }
 
-// RestorePaths bundles the directories recordRestoreOutcome needs for one RunRestore call.
+// RestorePaths bundles the directories recordRestoreOutcome needs for one
+// RunRestore call.
 type RestorePaths struct {
 	HomeDir string // $HOME, where every item's Path is restored to
 	WorkDir string // scratch directory for intermediate decrypt/extract files
 }
 
-// recordRestoreOutcome restores one plan entry and returns res with its outcome appended.
-func recordRestoreOutcome(res Result, p PlanEntry, paths RestorePaths, secretPass string) Result {
+// recordRestoreOutcome restores one plan entry and returns res with its outcome
+// appended.
+func recordRestoreOutcome(
+	res Result,
+	p PlanEntry,
+	paths RestorePaths,
+	secretPass string,
+) Result {
 	if !p.Present {
 		return res.withSkipped(p.Item.Name)
 	}
@@ -189,7 +214,12 @@ func recordRestoreOutcome(res Result, p PlanEntry, paths RestorePaths, secretPas
 		return res.withFailed(FailedItem{Name: item.Name, Err: err})
 	}
 
-	target := RestoreTarget{SrcInBackup: p.BackupPath, Staging: staging, TargetAbs: targetAbs, WorkDir: paths.WorkDir}
+	target := RestoreTarget{
+		SrcInBackup: p.BackupPath,
+		Staging:     staging,
+		TargetAbs:   targetAbs,
+		WorkDir:     paths.WorkDir,
+	}
 
 	if err := restoreItem(item, target, secretPass); err != nil {
 		_ = os.RemoveAll(staging)
@@ -234,10 +264,15 @@ func restoreItem(item Item, target RestoreTarget, secretPass string) error {
 	return ReplaceDir(target.Staging, target.TargetAbs)
 }
 
-// restoreSecretItem decrypts a tar.age into target.Staging as a directory, or an age file directly as a file.
+// restoreSecretItem decrypts a tar.age into target.Staging as a directory, or
+// an age file directly as a file.
 func restoreSecretItem(target RestoreTarget, secretPass string) error {
 	if !strings.HasSuffix(target.SrcInBackup, ".tar.age") {
-		if err := DecryptFile(secretPass, target.SrcInBackup, target.Staging); err != nil {
+		if err := DecryptFile(
+			secretPass,
+			target.SrcInBackup,
+			target.Staging,
+		); err != nil {
 			return err
 		}
 

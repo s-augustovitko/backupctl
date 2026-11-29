@@ -18,7 +18,8 @@ const (
 	TypeFile ItemType = "file"
 	// TypeDir recursively copies a directory, honoring Exclude.
 	TypeDir ItemType = "dir"
-	// TypeSecret age-encrypts a file directly, or tars a directory first and encrypts that.
+	// TypeSecret age-encrypts a file directly, or tars a directory first and
+	// encrypts that.
 	TypeSecret ItemType = "secret"
 	// TypeArchive tars and gzips a directory into a single file.
 	TypeArchive ItemType = "archive"
@@ -111,20 +112,35 @@ func validateItem(item Item) error {
 	}
 
 	if filepath.IsAbs(item.Path) {
-		return fmt.Errorf("item %s: path must be relative to $HOME, got absolute path %q", item.Name, item.Path)
+		return fmt.Errorf(
+			"item %s: path must be relative to $HOME, got absolute path %q",
+			item.Name,
+			item.Path,
+		)
 	}
 
 	cleaned := filepath.Clean(item.Path)
 	if cleaned == "." {
-		return fmt.Errorf("item %s: path must not be $HOME itself: %q", item.Name, item.Path)
+		return fmt.Errorf(
+			"item %s: path must not be $HOME itself: %q",
+			item.Name,
+			item.Path,
+		)
 	}
 
 	if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
-		return fmt.Errorf("item %s: path must not escape $HOME: %q", item.Name, item.Path)
+		return fmt.Errorf(
+			"item %s: path must not escape $HOME: %q",
+			item.Name,
+			item.Path,
+		)
 	}
 
 	if len(item.Exclude) > 0 && item.Type != TypeDir {
-		return fmt.Errorf("item %s: exclude is only valid for type=dir", item.Name)
+		return fmt.Errorf(
+			"item %s: exclude is only valid for type=dir",
+			item.Name,
+		)
 	}
 
 	return nil

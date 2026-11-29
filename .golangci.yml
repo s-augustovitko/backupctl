@@ -17,12 +17,15 @@ linters:
     - paralleltest
     - tparallel
     - testpackage
-    # Worth using
+    # Worth enabling later
     - err113
     - wrapcheck
     # Tighter control
     - gochecknoglobals
     - gochecknoinits
+    # Deprecated: their replacements gomodguard_v2 and exhaustruct_v5 stay enabled
+    - gomodguard
+    - exhaustruct
 
   settings:
     depguard:
@@ -33,9 +36,16 @@ linters:
             - pkg: "io/ioutil$"
               desc: deprecated since Go 1.16; use io or os instead
 
+    exhaustruct_v5:
+      # cobra.Command has dozens of optional fields
+      ignore-patterns:
+        - '^github\.com/spf13/cobra\.Command$'
+
     forbidigo:
       forbid:
         - pattern: '^print(ln)?$'
+        - pattern: '^fmt\.Print.*$'
+          msg: write to an explicit io.Writer with fmt.Fprint* instead
         - pattern: '^panic$'
           msg: do not panic in application code; return an error instead
 
@@ -73,11 +83,11 @@ formatters:
     - gofumpt
     - goimports
     - golines
-    - swaggo
 
   settings:
     golines:
-      max-len: 120
+      max-len: 80
+      shorten-comments: true
 
     gci:
       sections:

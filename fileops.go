@@ -46,7 +46,11 @@ func CopyFile(src, dst string) error {
 	// Create dst with src's own mode instead of a fixed default.
 	//
 	//nolint:gosec
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, info.Mode().Perm())
+	out, err := os.OpenFile(
+		dst,
+		os.O_CREATE|os.O_TRUNC|os.O_WRONLY,
+		info.Mode().Perm(),
+	)
 	if err != nil {
 		return err
 	}
@@ -88,40 +92,44 @@ func CopyDir(src, dst string, exclude []string) error {
 		return fmt.Errorf("%s: expected a directory, found a file", src)
 	}
 
-	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		rel, err := filepath.Rel(src, path)
-		if err != nil {
-			return err
-		}
-
-		if rel == "." {
-			return os.MkdirAll(dst, dirPerm)
-		}
-
-		// Excluded: skip the whole subtree if it's a directory, else just this file.
-		if matchesAny(d.Name(), exclude) {
-			if d.IsDir() {
-				return fs.SkipDir
+	return filepath.WalkDir(
+		src,
+		func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
 			}
 
-			return nil
-		}
-		// Symlinks are skipped, not followed or recreated.
-		if d.Type()&fs.ModeSymlink != 0 {
-			return nil
-		}
+			rel, err := filepath.Rel(src, path)
+			if err != nil {
+				return err
+			}
 
-		target := filepath.Join(dst, rel)
-		if d.IsDir() {
-			return os.MkdirAll(target, dirPerm)
-		}
+			if rel == "." {
+				return os.MkdirAll(dst, dirPerm)
+			}
 
-		return CopyFile(path, target)
-	})
+			// Excluded: skip the whole subtree if it's a directory, else just
+			// this file.
+			if matchesAny(d.Name(), exclude) {
+				if d.IsDir() {
+					return fs.SkipDir
+				}
+
+				return nil
+			}
+			// Symlinks are skipped, not followed or recreated.
+			if d.Type()&fs.ModeSymlink != 0 {
+				return nil
+			}
+
+			target := filepath.Join(dst, rel)
+			if d.IsDir() {
+				return os.MkdirAll(target, dirPerm)
+			}
+
+			return CopyFile(path, target)
+		},
+	)
 }
 
 // ReplaceDir makes newPath appear at targetPath.
@@ -154,7 +162,8 @@ func ReplaceDir(newPath, targetPath string) error {
 		return fmt.Errorf("moving new content into place: %w", err)
 	}
 
-	// The swap already succeeded; a leftover staging dir is cosmetic, not a failure.
+	// The swap already succeeded; a leftover staging dir is cosmetic, not a
+	// failure.
 	_ = os.RemoveAll(staging)
 
 	return nil
